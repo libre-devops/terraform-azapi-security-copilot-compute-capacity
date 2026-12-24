@@ -79,6 +79,23 @@ the mocked `terraform test` suite plus the offline gates, and the live proof is 
 human-attended window in a consuming estate. If you apply an example yourself, destroy it in the
 same sitting.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `security_copilot_capacity_stays_in_geo` | `azapi_resource` | Set `crossGeoCompute` to NotAllowed, so that prompts are evaluated only in the location set in geo. Ignore this if you have decided that prompts may be evaluated anywhere in the world when that location is busy. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
@@ -87,9 +104,10 @@ PowerShell module (the same engine the `libre-devops/terraform-azure` action run
 just with `brew install just`, or `uv tool add rust-just` then `uv run just <recipe>`.
 
 Run `just` to list recipes: `just update-ldo-pwsh`, `just validate`, `just scan`,
-`just pwsh-analyze`, `just test`, and `just docs`. The `plan`/`apply`/`destroy`/`e2e` recipes exist
-but REMEMBER THE BILL: an applied example provisions real SCUs, so `just e2e` (apply then always
-destroy) is the only sane live shape, run deliberately and attended. Releasing is also `just`:
+`just pwsh-analyze`, `just test`, `just policy` (the Terraform policies and their tests; needs
+tfpolicy), and `just docs`. The `plan`/`apply`/`destroy`/`e2e` recipes exist but REMEMBER THE BILL:
+an applied example provisions real SCUs, so `just e2e` (apply then always destroy) is the only sane
+live shape, run deliberately and attended. Releasing is also `just`:
 `just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
 Terraform Registry picks up the tag.
 

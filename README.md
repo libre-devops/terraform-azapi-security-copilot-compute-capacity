@@ -79,6 +79,23 @@ the mocked `terraform test` suite plus the offline gates, and the live proof is 
 human-attended window in a consuming estate. If you apply an example yourself, destroy it in the
 same sitting.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `security_copilot_capacity_stays_in_geo` | `azapi_resource` | Set `crossGeoCompute` to NotAllowed, so that prompts are evaluated only in the location set in geo. Ignore this if you have decided that prompts may be evaluated anywhere in the world when that location is busy. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
@@ -87,9 +104,10 @@ PowerShell module (the same engine the `libre-devops/terraform-azure` action run
 just with `brew install just`, or `uv tool add rust-just` then `uv run just <recipe>`.
 
 Run `just` to list recipes: `just update-ldo-pwsh`, `just validate`, `just scan`,
-`just pwsh-analyze`, `just test`, and `just docs`. The `plan`/`apply`/`destroy`/`e2e` recipes exist
-but REMEMBER THE BILL: an applied example provisions real SCUs, so `just e2e` (apply then always
-destroy) is the only sane live shape, run deliberately and attended. Releasing is also `just`:
+`just pwsh-analyze`, `just test`, `just policy` (the Terraform policies and their tests; needs
+tfpolicy), and `just docs`. The `plan`/`apply`/`destroy`/`e2e` recipes exist but REMEMBER THE BILL:
+an applied example provisions real SCUs, so `just e2e` (apply then always destroy) is the only sane
+live shape, run deliberately and attended. Releasing is also `just`:
 `just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
 Terraform Registry picks up the tag.
 
@@ -117,14 +135,14 @@ The Requirements, Providers, Inputs, Outputs, and Resources below are generated 
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
 | <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) | >= 2.5.0, < 3.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="provider_azapi"></a> [azapi](#provider\_azapi) | >= 2.5.0, < 3.0.0 |
 
 ## Modules
@@ -134,13 +152,13 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azapi_resource.this](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_api_version"></a> [api\_version](#input\_api\_version) | API version for Microsoft.SecurityCopilot/capacities, without the '@' prefix. Preview only today; variablised so it is never pinned to a stale value. | `string` | `"2024-11-01-preview"` | no |
 | <a name="input_compute_capacities"></a> [compute\_capacities](#input\_compute\_capacities) | Security Copilot compute capacities (Microsoft.SecurityCopilot/capacities) keyed by resource name.<br/><br/>COST: the provisioned baseline (number\_of\_units) bills per SCU-hour for every hour the capacity<br/>EXISTS, used or not; the cost lever is capacity lifetime, not prompt volume. Overage is optional<br/>and OMITTED unless overage\_state is set: overage units bill only for usage ABOVE the baseline, at<br/>the higher pay-as-you-go rate, so they are a throttling safety valve rather than a cost saver.<br/>Limited overage needs an overage\_amount bound; Unlimited deliberately has none (a check makes that<br/>visible on every plan).<br/><br/>geo pins data residency for evaluation; cross\_geo\_compute controls whether evaluation may burst<br/>outside it when local capacity is constrained (NotAllowed, the default, keeps residency strict). | <pre>map(object({<br/>    number_of_units   = optional(number, 1)<br/>    geo               = string<br/>    cross_geo_compute = optional(string, "NotAllowed")<br/>    overage_state     = optional(string)<br/>    overage_amount    = optional(number)<br/><br/>    tags = optional(map(string))<br/><br/>    response_export_values  = optional(list(string), ["*"])<br/>    ignore_missing_property = optional(bool, true)<br/>    ignore_null_property    = optional(bool, true)<br/>    ignore_casing           = optional(bool, true)<br/>  }))</pre> | `{}` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for the capacities. Verify the resource provider's supported regions; the geo (data residency) is set per capacity. | `string` | n/a | yes |
@@ -151,7 +169,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_capacities"></a> [capacities](#output\_capacities) | Map of capacity name to { id, name, location, units, geo, cross\_geo\_compute, overage\_state, overage\_amount, and the raw exported properties }. |
 | <a name="output_capacity_ids"></a> [capacity\_ids](#output\_capacity\_ids) | Map of capacity name to its resource id. |
 <!-- END_TF_DOCS -->
